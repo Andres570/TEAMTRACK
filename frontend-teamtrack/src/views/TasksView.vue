@@ -158,7 +158,7 @@ h1 {
     color: #ff6666;
 }
 
-/* Boton para crear tarea (solo admin) */
+
 .add-btn {
   background: #800020;
   color: #fff;
@@ -196,7 +196,6 @@ h1 {
     margin-bottom: 5px;
 }
 
-/* evita que el boton herede el evento del click */
 .status {
   margin-top: 1rem;
   padding: 8px 14px;

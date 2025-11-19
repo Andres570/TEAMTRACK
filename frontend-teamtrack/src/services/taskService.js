@@ -17,7 +17,6 @@ const taskService = {
         return response.data;
     },
 
-    // ⬅️ Ahora envía los campos obligatorios
     async updateTaskStatus(taskId, nuevoEstado, progresoActual = 0) {
         const response = await apiClient.patch(`/tasks/${taskId}/progreso`, {
             estado: nuevoEstado,

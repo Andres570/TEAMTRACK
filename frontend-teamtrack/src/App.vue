@@ -1,7 +1,6 @@
 <template>
   <div id="app">
 
-    <!-- NAVBAR GLOBAL -->
     <Navbar v-if="isLoggedIn" />
 
     <header>
