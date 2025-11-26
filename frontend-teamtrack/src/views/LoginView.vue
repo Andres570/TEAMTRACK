@@ -13,53 +13,57 @@
     </div>
 </template>
 
-<script>
-import apiClient from '@/services/api';
+<script setup>
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import apiClient from '@/services/api'
+import { isLoggedIn, userRole, setUserName } from "@/stores/authState.js";
 
-export default {
-    name: "LoginView",
-    data() {
-        return {
-            email: "",
-            password: "",
-            errorMessage: "",
-        };
-    },
-    methods: {
-        async login() {
-            this.errorMessage = "";
-            try {
-                const response = await apiClient.post('/users/login', {
-                    correo: this.email, // Usa 'correo' según el backend
-                    password: this.password,
-                });
+const router = useRouter()
 
-                const { token, rol } = response.data;
-                
-                // Almacenar token y rol
-                localStorage.setItem('user-token', token); 
-                localStorage.setItem('user-role', rol); 
-                
-                // Recargar para que App.vue detecte el nuevo rol/token
-                window.location.reload(); 
+const email = ref('')
+const password = ref('')
+const errorMessage = ref('')
 
-            } catch (error) {
-                // Capturar el mensaje de error del backend
-                this.errorMessage = error.response?.data?.error || 'Error de red o servidor.';
-                console.error("Error de Login:", error);
-            }
-        },
-    },
-};
+const login = async () => {
+  errorMessage.value = ''
+
+  try {
+    const response = await apiClient.post('/users/login', {
+      correo: email.value,
+      password: password.value,
+    })
+
+    const token = response.data.token
+    const rol = response.data.usuario?.rol
+    const nombre = response.data.usuario?.nombre
+
+    setUserName(nombre)
+    
+    localStorage.setItem('user-token', token)
+    localStorage.setItem('user-role', rol)
+
+    isLoggedIn.value = true
+    userRole.value = rol
+
+    router.push('/projects');
+
+  } catch (error) {
+    errorMessage.value =
+      error.response?.data?.error || 'Error de red o servidor.'
+    console.error('Error de Login:', error)
+  }
+}
 </script>
 
+
 <style scoped>
-/* Estilos para asegurar que los inputs y el formulario sean visibles */
+
 .login-container {
     padding: 2.5rem;
     max-width: 450px;
     margin: 80px auto; 
-    background-color: #1a1a1a; /* Fondo del contenedor */
+    background-color: #1a1a1a;
     border-radius: 12px;
     color: #f5f5f5;
     text-align: center;
@@ -68,7 +72,7 @@ export default {
 
 h2 {
     margin-bottom: 2rem;
-    color: #800020; /* Color distintivo */
+    color: #800020;
 }
 
 form {
@@ -77,8 +81,8 @@ form {
 }
 
 input {
-    background-color: #333; /* Fondo visible */
-    color: #f5f5f5; /* Texto visible */
+    background-color: #333;
+    color: #f5f5f5;
     border: 1px solid #555; 
     padding: 12px;
     margin-bottom: 15px; 

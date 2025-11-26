@@ -3,50 +3,51 @@
     <h2>Bienvenido a TeamTrack</h2>
     <p>Organiza tus tareas y mantén tu progreso al día 🚀</p>
 
-    <button @click="goToLogin">Iniciar Sesión</button>
+    <Button @click="goToLogin">
+      Iniciar Sesión
+    </Button>
 
-        <!-- Botón directo a proyectos -->
-    <router-link to="/projects" class="btn-projects">
-      proyectos
-    </router-link>
-  
+    <Button @click="goToProjects" variant="secondary">
+      Proyectos
+    </Button>
   </div>
 </template>
 
-<script>
-export default {
-  name: "HomeView",
-  methods: {
-    goToLogin() {
-      this.$router.push("/login");
-    },
-  },
-};
+<script setup>
+import { useRouter } from "vue-router";
+import Button from "@/components/ui/Button.vue";
+
+const router = useRouter();
+
+function goToLogin() {
+  router.push("/login");
+}
+
+function goToProjects() {
+  router.push("/projects");
+}
 </script>
+
 
 <style scoped>
 .home {
-  display: flex;
-  flex-direction: column;
-  align-items: center;      /* Centra horizontalmente */
-  justify-content: flex-start; /* Mantiene arriba */
-  padding-top: 4rem;        /* Espacio desde el top */
-  min-height: 100vh;        /* Ocupa toda la pantalla */
   text-align: center;
+  margin-top: 100px;
+  padding: 20px;
 }
 
-button {
-  margin-top: 1rem;
-  padding: 10px 20px;
-  border: none;
-  border-radius: 6px;
-  background-color: #3b82f6;
-  color: white;
-  font-weight: bold;
-  cursor: pointer;
+h2 {
+  font-size: 2.4rem;
+  margin-bottom: 10px;
 }
 
-button:hover {
-  background-color: #2563eb;
+p {
+  font-size: 1.2rem;
+  color: var(--color-gray);
+  margin-bottom: 40px;
+}
+
+.home button {
+  margin: 10px 0;
 }
 </style>

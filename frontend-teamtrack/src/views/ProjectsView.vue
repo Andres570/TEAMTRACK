@@ -1,204 +1,229 @@
 <template>
-  <div class="projects-container"> 
-    <h1>{{ userRole === 'admin' ? 'Todos los Proyectos' : 'Mis Proyectos Liderados' }}</h1>
+  <div class="projects-container">
 
-     <button v-if="userRole === 'admin'" class="add-btn" @click="createProject">
-     ➕ Nuevo Proyecto
-     </button>
+    <h1 class="title">
+      {{ userRole === "admin" ? "Todos los Proyectos" : "Mis Proyectos Liderados" }}
+    </h1>
 
-    <div v-if="loading" class="loading-msg">Cargando proyectos...</div>
-    <div v-if="error" class="error-msg">⚠️ Error al cargar los proyectos: {{ error }}</div>
-    
-    <div v-if="!loading && !error && projects.length === 0" class="no-projects">
-        No se encontraron proyectos {{ userRole === 'admin' ? 'en el sistema.' : 'a tu cargo.' }}
+    <div class="actions-top">
+      <Button
+        v-if="userRole === 'admin'"
+      class="add-btn"
+        @click="showCreateModal = true">
+        ➕ Nuevo Proyecto
+      </Button>
+    </div>
+
+    <Loader v-if="loading" text="Cargando proyectos..." />
+
+    <div v-if="error" class="error-msg">
+      ⚠️ {{ error }}
+    </div>
+
+    <div v-if="!loading && projects.length === 0" class="no-projects">
+      No se encontraron proyectos.
     </div>
 
     <div v-if="projects.length > 0" class="projects-grid">
-      <div
-        v-for="project in projects"
-        :key="project.id"
-        class="project-card"
+      <ProjectCard
+        v-for="p in projects"
+        :key="p.id"
+        :nombre="p.nombre"
+        :descripcion="p.descripcion"
+        :id_lider="p.id_lider"
+        :nombre_lider="p.nombre_lider"
+        clickable
+        @click="goToProject(p.id)"
       >
-        <div class="project-header">
-          <h3 class="project-name" @click="goToProject(project.id)">
-            {{ project.nombre }}
-          </h3>
-          <span
-            v-if="userRole === 'admin'"
-            class='bx bxs-download icon'
-            @click.stop="downloadProject(project.id)">
-          </span>
-        </div>
-        <p class="project-leader">Líder: {{ project.nombre_lider || 'N/A' }}</p>
-        <p>{{ project.descripcion || 'Sin descripción.' }}</p>
-      </div>
+
+        <template #actions v-if="userRole === 'admin'">
+          <span 
+          class="bx bxs-download download-icon"
+          @click.stop="downloadProject(p.id)"
+          ></span>
+        </template>
+
+      </ProjectCard>
     </div>
+
+    <!--  MODAL -->
+ 
+    <Modal v-if="showCreateModal" @close="closeModal">
+      <h2 class="modal-title">Crear Proyecto</h2>
+
+      <div class="modal-body">
+        <Input placeholder="Nombre del proyecto" v-model="form.nombre" />
+        <Input placeholder="Descripción" v-model="form.descripcion" />
+      </div>
+
+      <div class="modal-actions">
+        <Button variant="primary" @click="submitProject">Crear</Button>
+        <Button variant="secondary" @click="closeModal">Cancelar</Button>
+      </div>
+    </Modal>
+
   </div>
 </template>
 
-<script>
-import projectService from '@/services/projectService';
+<script setup>
+import { ref, onMounted } from "vue";
+import { useRouter } from "vue-router";
 
-export default {
-    name: "ProjectsView",
-    inject: ["userRole"],
-    data() {
-        return {
-            projects: [],
-            loading: true,
-            error: null,
-        };
-    },
-    created() {
-        this.fetchProjects();
-    },
-    methods: {
-        async fetchProjects() {
-            this.loading = true;
-            this.error = null;
-            try {
-                const data = await projectService.getProjects(this.userRole);
-                this.projects = data;
-            } catch (err) {
-                this.error = 'No se pudieron cargar los proyectos. Revisa que el backend esté corriendo y que tu token sea válido.';
-                console.error("Error al obtener proyectos:", err);
-            } finally {
-                this.loading = false;
-            }
-        },
+import { downloadProjectReport } from "@/services/projectService";
 
-        goToProject(projectId) {
-            this.$router.push(`/tasks/${projectId}`); 
-        },
+import ProjectCard from "@/components/ProjectCard.vue";
+import Loader from "@/components/ui/Loader.vue";
+import Button from "@/components/ui/Button.vue";
+import Input from "@/components/ui/Input.vue";
+import Modal from "@/components/ui/Modal.vue";
+import { userRole } from "@/stores/authState.js";
 
-        async downloadProject(projectId) {
-            if (this.userRole !== 'admin') return;
 
-            try {
-                await projectService.downloadProjectReport(projectId);
-                alert(`Descarga del reporte del proyecto ${projectId} iniciada.`);
-            } catch (err) {
-                alert('Error al descargar el reporte. Revisa el ID y la consola.');
-                console.error("Error de descarga:", err);
-            }
-        },
+import * as projectService from "@/services/projectService";
 
-        async createProject() {
-            if (this.userRole !== 'admin') return;
-            
-            const newName = prompt("Introduce el nombre del nuevo proyecto:");
-            if (!newName) return;
+const projects = ref([]);
+const loading = ref(true);
+const error = ref(null);
 
-            const idLider = 1;
+const router = useRouter();
 
-            try {
-                await projectService.createProject({
-                    nombre: newName,
-                    descripcion: `Proyecto creado por ${this.userRoleLabel} el ${new Date().toLocaleDateString()}.`,
-                    id_lider: idLider
-                });
-                
-                alert(`Proyecto "${newName}" creado con éxito.`);
-                this.fetchProjects();
-            } catch (err) {
-                alert(`Error al crear el proyecto: ${err.response?.data?.error || 'Error de servidor'}`);
-                console.error("Error al crear proyecto:", err);
-            }
-        },
-    },
+const showCreateModal = ref(false);
+const form = ref({
+  nombre: "",
+  descripcion: "",
+});
+
+function closeModal() {
+  showCreateModal.value = false;
+  form.value.nombre = "";
+  form.value.descripcion = "";
+}
+
+async function fetchProjects() {
+  loading.value = true;
+  error.value = null;
+
+  try {
+    const res = await projectService.getProjects();
+    projects.value = res.data;
+  } catch (err) {
+    console.error(err);
+    error.value = "No se pudieron cargar los proyectos.";
+  } finally {
+    loading.value = false;
+  }
+}
+
+function goToProject(id) {
+  router.push({ path: "/tasks", query: { projectId: id } });
+}
+
+const downloadProject = async (id) => {
+  try {
+    const response = await downloadProjectReport(id);
+
+    const blob = new Blob([response.data], { type: "application/pdf" });
+    const url = window.URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `reporte_proyecto_${id}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+
+    window.URL.revokeObjectURL(url);
+  } catch (error) {
+    console.error(error);
+  }
 };
+
+async function submitProject() {
+  if (!form.value.nombre.trim()) {
+    return alert("El nombre es obligatorio.");
+  }
+
+  try {
+    await projectService.createProject({
+      nombre: form.value.nombre,
+      descripcion: form.value.descripcion || "Sin descripción",
+      id_lider: 1,
+    });
+
+    closeModal();
+    fetchProjects();
+  } catch (err) {
+    console.error(err);
+    alert("Error al crear proyecto.");
+  }
+}
+
+onMounted(fetchProjects);
 </script>
 
 <style scoped>
+
 .projects-container {
-  color: #f5f5f5;
-  min-height: 100vh;
   padding: 2rem;
-  text-align: center;
+  color: #fff;
 }
 
-h1 {
-  margin-bottom: 2rem;
-  color: #e0e0e0;
+.title {
+  font-size: 2rem;
+  margin-bottom: 1rem;
+  color: #ffffff;
+  font-weight: 600;
 }
 
-.add-btn {
-  background-color: #800020;
-  color: white;
-  border: none;
-  border-radius: 6px;
-  padding: 0.6rem 1.2rem;
+.actions-top {
   margin-bottom: 1.5rem;
-  cursor: pointer;
-  transition: 0.3s ease;
-}
-
-.add-btn:hover {
-  background-color: #a22;
 }
 
 .projects-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
   gap: 1.5rem;
-  justify-items: center;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
 }
 
-.project-card {
-  border: 1px solid #333;
+.no-projects {
+  margin-top: 2rem;
+  color: #ccc;
+  text-align: center;
+}
+
+.error-msg {
+  background: #702222;
+  padding: 0.8rem;
   border-radius: 8px;
-  width: 220px;
-  height: 100%;
+  color: #ffd5d5;
+  margin-bottom: 1rem;
+}
+
+.download-icon {
+  font-size: 1.4rem;
+  cursor: pointer;
+  color: #b14a4a;
+  transition: 0.2s;
+}
+.download-icon:hover {
+  color: #d66565;
+}
+
+.modal-title {
+  margin-bottom: 1rem;
+  font-size: 1.4rem;
+  color: #fff;
+}
+
+.modal-body {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  padding: 1rem;
-  transition: all 0.3s ease;
+  gap: 1rem;
 }
 
-.project-card:hover {
-  background: #292929;
-  border-color: #800020;
-}
-
-.project-header {
+.modal-actions {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.project-name {
-  font-weight: bold;
-  font-size: 1rem;
-  cursor: pointer;
-  transition: color 0.2s;
-}
-
-.project-name:hover {
-  color: #800020;
-}
-
-.icon {
-  background: #800020;
-  border-radius: 6px;
-  padding: 6px 6px;
-  font-size: 1.1rem;
-  cursor: pointer;
-  transition: transform 0.2s ease;
-}
-
-.icon:hover {
-  transform: scale(1.1);
-  background: #a22;
-}
-
-@media (max-width: 768px) {
-  .projects-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .project-card {
-    width: 90%;
-  }
+  justify-content: flex-end;
+  gap: 1rem;
+  margin-top: 1.5rem;
 }
 </style>

@@ -1,39 +1,12 @@
-import apiClient from './api';
+import api from "@/services/api";
 
-const taskService = {
-    async getTasks(role, projectId) {
-        if (role === 'admin') {
-            const response = await apiClient.get(`/tasks/project/${projectId}`);
-            return response.data;
-        } else if (role === 'miembro') {
-            const response = await apiClient.get('/member/tasks');
-            return response.data;
-        }
-        return [];
-    },
+export const getTasksByProject = (projectId) =>
+  api.get(`/tasks/project/${projectId}`);
 
-    async createTask(taskData) {
-        const response = await apiClient.post('/tasks', taskData);
-        return response.data;
-    },
+export const getTaskById = (taskId) => api.get(`/tasks/${taskId}`);
 
-    async updateTaskStatus(taskId, nuevoEstado, progresoActual = 0) {
-        const response = await apiClient.patch(`/tasks/${taskId}/progreso`, {
-            estado: nuevoEstado,
-            porcentaje_progreso: progresoActual
-        });
-        return response.data;
-    },
+export const updateTask = (id, data) => api.put(`/tasks/${id}`, data);
 
-    async updateTaskProgress(taskId, data) {
-        const response = await apiClient.patch(`/tasks/${taskId}/progreso`, data);
-        return response.data;
-    },
-    
-    async getTaskById(taskId) {
-        const response = await apiClient.get(`/tasks/${taskId}`);
-        return response.data;
-    },
-};
+export const deleteTask = (id) => api.delete(`/tasks/${id}`);
 
-export default taskService;
+export const createTask = (data) => api.post(`/tasks`, data);
